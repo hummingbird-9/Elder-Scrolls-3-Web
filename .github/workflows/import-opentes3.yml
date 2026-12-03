@@ -1,0 +1,78 @@
+name: Import OpenTES3 source
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: "v1 is the standalone, local-data browser build; main is the newer shared-world codebase."
+        required: true
+        type: choice
+        default: v1
+        options:
+          - v1
+          - main
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out this repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Import upstream source and preserve its history
+        env:
+          UPSTREAM_REF: ${{ inputs.upstream_ref }}
+          EXPECTED_MAIN_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          importer=".github/workflows/import-opentes3.yml"
+
+          # This is a one-time bootstrap. Do not overwrite work added after the
+          # initial importer commit.
+          other_files="$(git ls-files | grep -Fxv "$importer" || true)"
+          if [[ -n "$other_files" ]]; then
+            echo "::error::The destination is no longer empty. Refusing to replace its files."
+            printf '%s\n' "$other_files"
+            exit 1
+          fi
+
+          cp "$importer" "$RUNNER_TEMP/import-opentes3.yml"
+
+          git remote add upstream https://github.com/Virtastic/OpenTES3.git
+          git fetch --no-tags upstream "$UPSTREAM_REF"
+          upstream_sha="$(git rev-parse FETCH_HEAD)"
+
+          # Start from the real upstream commit so its history is retained.
+          git checkout --detach "$upstream_sha"
+
+          # Do not copy upstream's hosting/deployment workflows: those target
+          # Virtastic's own production infrastructure and secrets.
+          rm -rf .github/workflows
+          mkdir -p .github/workflows
+          cp "$RUNNER_TEMP/import-opentes3.yml" .github/workflows/import-opentes3.yml
+
+          cat > UPSTREAM-FORK.md <<EOF
+          # Upstream source
+
+          This repository contains a source import of [Virtastic/OpenTES3](https://github.com/Virtastic/OpenTES3).
+
+          - Imported branch: $UPSTREAM_REF
+          - Imported commit: $upstream_sha
+          - License: GPL-3.0-or-later (see LICENSE, NOTICE, and THIRD-PARTY-LICENSES.md).
+
+          The v1 branch is the standalone browser build. Its local-data mode reads a player's own Morrowind Data Files from the browser; those retail files are not uploaded to this repository or to the game host. No Bethesda retail game data is included.
+          EOF
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import OpenTES3 $UPSTREAM_REF source"
+          git push --force-with-lease="refs/heads/main:$EXPECTED_MAIN_SHA" origin HEAD:refs/heads/main
