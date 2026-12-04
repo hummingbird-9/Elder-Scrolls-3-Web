@@ -1,4 +1,18 @@
-# GitHub Pages only needs to publish the project documentation and web-facing files.
-# OpenMW's Lua API source uses --- documentation separators, not Jekyll front matter.
+# This repository is the OpenMW-Web source tree, not the browser deployment.
+# Publish the project documentation only. The playable runtime is served by the
+# Hummingbird CDN Worker, which supplies the cross-origin isolation headers WebAssembly needs.
 exclude:
-  - fsroot/resources/lua_api
+  - .github
+  - .jekyll-cache
+  - .bundle
+  - node_modules
+  - fsroot
+  - openmw
+  - server
+  - wasm-build
+  - deps
+  - ci
+  - deploy
+  - infra
+  - play
+  - pterodactyl
