@@ -1,0 +1,4 @@
+# GitHub Pages only needs to publish the project documentation and web-facing files.
+# OpenMW's Lua API source uses --- documentation separators, not Jekyll front matter.
+exclude:
+  - fsroot/resources/lua_api
